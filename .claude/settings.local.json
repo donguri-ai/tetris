@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(start \"\" \"C:\\\\Users\\\\ringo\\\\Dropbox\\\\PC\\\\Desktop\\\\チーム会議\\\\AI_Study\\\\Geme\\\\Teroris\\\\index.html\")"
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ かっこいいイラストの入れ方（ChatGPT / DALL·E など）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【手順】
+1) ChatGPT（画像生成つき）や Bing Image Creator などを開く
+2) 下の「プロンプト」をコピペして絵を作る
+   ※「背景は透明（transparent background）」と必ず指定するときれいに合成できます
+3) できた絵を PNG で保存し、このフォルダに
+      hero.png    （勇者の少年）
+      dragon.png  （相棒のドラゴン）
+   という名前で置く
+4) index.html をブラウザで開き直す → 自動でイラストに差し替わります！
+   （画像が無いときは、今までの手描きSVGがそのまま出ます）
+
+※ 縦長の全身像がおすすめ。背景透過のPNGがベストです。
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ プロンプト①：勇者の少年（hero.png）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A heroic young boy in classic shonen anime style, like a Dragon Quest /
+"Dai no Daibouken" hero. Spiky black hair, a red headband, a glowing
+dragon crest on his forehead, orange vest, blue cape, a large sword on
+his back. Brave determined expression, dynamic heroic pose, full body.
+Vibrant cel-shaded anime illustration, clean lineart, high quality.
+Transparent background. PNG.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ プロンプト②：相棒のドラゴン（dragon.png）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A cool friendly dragon companion in shonen anime / Dragon Quest style.
+Blue scales, purple wings, golden horns, sharp confident eyes, small and
+brave. Standing proudly next to its hero. Vibrant cel-shaded anime
+illustration, clean lineart, high quality. Transparent background. PNG.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 日本語でお願いする場合の例
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+「ドラゴンクエスト ダイの大冒険ふうの、少年勇者の全身イラストを描いて。
+ とがった黒髪、赤いハチマキ、おでこに光る竜の紋章、オレンジのチョッキ、
+ 青いマント、背中に大きな剣。元気で勇ましいポーズ。
+ アニメ塗り・高画質・背景は透明のPNGで。」

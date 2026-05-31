@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>竜の紋章テトリス 〜大冒険〜</title>
+<style>
+  :root { --cell: 30px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(ellipse at 50% 120%, #3a1d0a 0%, transparent 55%),
+      radial-gradient(ellipse at 50% -20%, #1a2a55 0%, transparent 60%),
+      linear-gradient(180deg, #060814 0%, #0d1330 45%, #1a1024 80%, #2a160c 100%);
+    color: #f3e9c8;
+    font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; overflow: hidden;
+  }
+  /* 遠景の山影 */
+  .mountains {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 38vh; z-index: 0;
+    background:
+      linear-gradient(180deg, transparent, rgba(0,0,0,0.6)),
+      conic-gradient(from 90deg at 20% 100%, #0a0e22 0 50%, transparent 0),
+      conic-gradient(from 90deg at 55% 100%, #0c1228 0 50%, transparent 0),
+      conic-gradient(from 90deg at 85% 100%, #090c1e 0 50%, transparent 0);
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 60%);
+    mask-image: linear-gradient(180deg, transparent, #000 60%);
+    opacity: 0.7; pointer-events: none;
+  }
+  /* 舞い上がる火の粉 */
+  .ember {
+    position: fixed; bottom: -20px; width: 4px; height: 4px; border-radius: 50%;
+    background: radial-gradient(circle, #ffd86b, #ff7a18 60%, transparent);
+    box-shadow: 0 0 8px #ff9a3c; z-index: 0; pointer-events: none;
+    animation: rise linear infinite;
+  }
+  @keyframes rise {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 0.9; }
+    100% { transform: translateY(-105vh) translateX(40px); opacity: 0; }
+  }
+
+  .game { position: relative; z-index: 1; display: flex; gap: 18px; align-items: flex-start; }
+
+  .title-bar {
+    position: absolute; top: -62px; left: -150px; right: 0; text-align: center;
+    font-weight: 900; font-size: 30px; letter-spacing: 2px;
+    background: linear-gradient(180deg, #fff4c0 0%, #ffd24a 40%, #c9821a 75%, #8a4e10 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 0 #4a2400) drop-shadow(0 4px 6px rgba(0,0,0,0.6));
+  }
+  .title-bar .sub { display:block; font-size: 14px; letter-spacing: 6px; color:#cdbd8a; -webkit-text-fill-color:#cdbd8a; filter:none; margin-top:2px; }
+
+  .board-wrap { position: relative; }
+  /* 金の装飾枠 */
+  #board {
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 30px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 30px),
+      linear-gradient(180deg, #120c26, #1c1030);
+    border: 7px solid #caa24a;
+    border-radius: 8px;
+    box-shadow:
+      inset 0 0 0 2px #6b4e16,
+      inset 0 0 30px rgba(0,0,0,0.8),
+      0 0 0 3px #2a1b08,
+      0 12px 30px rgba(0,0,0,0.6),
+      0 0 40px rgba(120,90,255,0.15);
+  }
+
+  .side { display: flex; flex-direction: column; gap: 12px; width: 160px; }
+  /* ドラクエ風コマンドウィンドウ */
+  .box {
+    background: linear-gradient(180deg, #0a0c1e, #05060f);
+    border: 3px solid #f3e9c8;
+    border-radius: 10px;
+    padding: 9px 12px;
+    box-shadow: inset 0 0 0 2px #000, 0 4px 12px rgba(0,0,0,0.5);
+    position: relative;
+  }
+  .box h2 {
+    font-size: 12px; letter-spacing: 2px; color: #8fd0ff; margin-bottom: 3px; font-weight: 900;
+    text-shadow: 0 0 6px rgba(120,180,255,0.5);
+  }
+  .box .value {
+    font-size: 28px; font-weight: 900; color: #ffe27a;
+    text-shadow: 0 0 8px rgba(255,200,60,0.4); font-variant-numeric: tabular-nums;
+  }
+  .mini { display: block; margin: 0 auto; }
+  .controls { font-size: 11.5px; line-height: 1.75; color: #cdbd8a; }
+  .controls b { color: #ffe27a; }
+
+  /* 仲間キャラ */
+  .buddies {
+    position: absolute; left: -156px; bottom: 0; width: 150px;
+    display: flex; flex-direction: column; align-items: center; z-index: 2;
+  }
+  .buddy-svg { width: 140px; height: auto; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.6)); }
+  .buddy-art { width: 150px; height: auto; display: block; margin: 0 auto;
+    filter: drop-shadow(0 8px 10px rgba(0,0,0,0.6)); }
+  #heroArt { margin-top: -10px; }
+  .hide-fallback { display: none !important; }
+  .bounce { animation: bounce 0.4s ease infinite; }
+  @keyframes bounce {
+    0%,100% { transform: translateY(0) rotate(-1.5deg); }
+    50% { transform: translateY(-18px) rotate(1.5deg); }
+  }
+  /* ドラクエ風 セリフウィンドウ */
+  .speech {
+    position: relative; background: linear-gradient(180deg, #0a0c1e, #05060f);
+    border: 3px solid #f3e9c8; border-radius: 10px; padding: 8px 12px 10px;
+    box-shadow: inset 0 0 0 2px #000, 0 4px 12px rgba(0,0,0,0.6);
+    font-weight: 900; font-size: 16px; color: #fff; text-align: center;
+    margin-bottom: 8px; min-width: 124px;
+    opacity: 0; transform: scale(0.4) translateY(10px);
+    transition: transform 0.18s cubic-bezier(.2,1.7,.4,1), opacity 0.18s;
+  }
+  .speech .who { display:block; font-size:10px; color:#8fd0ff; letter-spacing:2px; margin-bottom:2px; }
+  .speech::after {
+    content: "▼"; position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%);
+    color: #f3e9c8; font-size: 14px; animation: blink 0.6s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .speech.show { opacity: 1; transform: scale(1) translateY(0); }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    background: linear-gradient(180deg, rgba(5,7,18,0.92), rgba(20,8,10,0.92));
+    border-radius: 8px; text-align: center; padding: 24px; z-index: 5;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 {
+    font-size: 30px; font-weight: 900; letter-spacing: 2px;
+    background: linear-gradient(180deg,#fff4c0,#ffd24a 50%,#c9821a);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 0 #4a2400);
+  }
+  .overlay p { color: #e8dcb4; font-size: 15px; line-height: 1.7; }
+  .overlay p b { color: #ffe27a; }
+  button {
+    background: linear-gradient(180deg, #2a3470, #141a40);
+    color: #ffe27a; border: 3px solid #f3e9c8; border-radius: 8px;
+    padding: 12px 30px; font-size: 18px; font-weight: 900; letter-spacing: 1px;
+    cursor: pointer; box-shadow: inset 0 0 0 2px #000, 0 5px 0 #0a0c1e;
+    transition: transform 0.08s;
+  }
+  button:hover { filter: brightness(1.2); }
+  button:active { transform: translateY(4px); box-shadow: inset 0 0 0 2px #000, 0 1px 0 #0a0c1e; }
+
+  #confetti { position: absolute; inset: 0; pointer-events: none; z-index: 4; border-radius: 8px; }
+</style>
+</head>
+<body>
+  <div class="mountains"></div>
+
+  <div class="game">
+    <div class="title-bar">竜の紋章テトリス<span class="sub">― 大 冒 険 ―</span></div>
+
+    <div class="board-wrap">
+      <canvas id="board" width="300" height="600"></canvas>
+      <canvas id="confetti" width="300" height="600"></canvas>
+
+      <div class="buddies">
+        <div class="speech" id="speech"><span class="who" id="speaker">勇者</span><span id="speechText">いくぞ！</span></div>
+        <div id="buddyWrap">
+          <!-- ★ ここに画像(dragon.png / hero.png)があれば、それを使う。なければ下のSVGを表示 -->
+          <img class="buddy-art" id="dragonArt" alt="相棒のドラゴン"
+               src="dragon.png" onerror="this.remove()">
+          <img class="buddy-art" id="heroArt" alt="勇者の少年"
+               src="hero.png" onerror="this.remove()">
+
+          <!-- ドラゴン（相棒）：画像が無いときのSVG -->
+          <svg class="buddy-svg" id="dragon" viewBox="0 0 140 120">
+            <!-- 翼 -->
+            <path d="M96 50 Q132 30 130 70 Q116 60 100 70 Z" fill="#7a3bd6" stroke="#3a166e" stroke-width="3"/>
+            <path d="M44 50 Q8 30 10 70 Q24 60 40 70 Z" fill="#6a2fc0" stroke="#3a166e" stroke-width="3"/>
+            <!-- しっぽ -->
+            <path d="M28 96 Q8 100 14 78 Q20 90 34 84 Z" fill="#5a8de0" stroke="#274a8a" stroke-width="2.5"/>
+            <!-- 体 -->
+            <ellipse cx="70" cy="82" rx="32" ry="26" fill="#5a8de0" stroke="#274a8a" stroke-width="3"/>
+            <ellipse cx="70" cy="88" rx="18" ry="15" fill="#cfe3ff"/>
+            <!-- 頭 -->
+            <path d="M70 14 C44 14 40 44 50 58 C58 70 82 70 90 58 C100 44 96 14 70 14 Z" fill="#5a8de0" stroke="#274a8a" stroke-width="3"/>
+            <!-- 角 -->
+            <path d="M50 20 L40 2 L58 14 Z" fill="#e8dcb4" stroke="#9a7a30" stroke-width="2"/>
+            <path d="M90 20 L100 2 L82 14 Z" fill="#e8dcb4" stroke="#9a7a30" stroke-width="2"/>
+            <!-- 目（鋭い） -->
+            <path d="M52 40 q8 -6 16 0 q-8 3 -16 0 Z" fill="#fff"/>
+            <path d="M72 40 q8 -6 16 0 q-8 3 -16 0 Z" fill="#fff"/>
+            <circle cx="60" cy="40" r="3.2" fill="#ffae00"/>
+            <circle cx="80" cy="40" r="3.2" fill="#ffae00"/>
+            <!-- まゆ（凛々しく） -->
+            <path d="M50 32 l16 4" stroke="#274a8a" stroke-width="3" stroke-linecap="round"/>
+            <path d="M90 32 l-16 4" stroke="#274a8a" stroke-width="3" stroke-linecap="round"/>
+            <!-- 鼻＆口 -->
+            <path d="M64 50 q6 6 12 0" fill="none" stroke="#274a8a" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <!-- 勇者の少年（剣を背負う） -->
+          <svg class="buddy-svg" id="hero" viewBox="0 0 140 130" style="margin-top:-14px;">
+            <!-- 背中の剣 -->
+            <g transform="rotate(18 70 80)">
+              <rect x="66" y="20" width="8" height="64" rx="2" fill="#dfe7f0" stroke="#8893a4" stroke-width="2"/>
+              <rect x="58" y="80" width="24" height="7" rx="3" fill="#caa24a" stroke="#6b4e16" stroke-width="2"/>
+              <rect x="67" y="86" width="6" height="14" rx="2" fill="#6b4e16"/>
+            </g>
+            <!-- マント -->
+            <path d="M44 122 Q40 80 60 78 L80 78 Q100 80 96 122 Z" fill="#1f6fb0" stroke="#114066" stroke-width="3"/>
+            <!-- 体（チョッキ） -->
+            <path d="M50 122 Q50 86 70 86 Q90 86 90 122 Z" fill="#e08a2a" stroke="#a85a10" stroke-width="3"/>
+            <!-- ベルト -->
+            <rect x="52" y="108" width="36" height="7" fill="#6b4e16"/>
+            <!-- 顔 -->
+            <circle cx="70" cy="60" r="30" fill="#ffdcae" stroke="#d49a66" stroke-width="2"/>
+            <!-- とがった髪 -->
+            <path d="M40 58 Q36 22 70 20 Q104 22 100 58 Q92 42 82 48 Q80 30 70 32 Q60 30 58 48 Q48 42 40 58 Z" fill="#2a1a10" stroke="#160c06" stroke-width="2"/>
+            <!-- ハチマキ -->
+            <rect x="40" y="46" width="60" height="9" rx="2" fill="#d63b3b" stroke="#9a2020" stroke-width="2"/>
+            <!-- 竜の紋章（おでこ・光る） -->
+            <path d="M70 50 l4 4 l-4 4 l-4 -4 Z" fill="#ffd24a" stroke="#c9821a" stroke-width="1">
+              <animate attributeName="opacity" values="0.5;1;0.5" dur="1.4s" repeatCount="indefinite"/>
+            </path>
+            <!-- 目（凛々しい） -->
+            <path d="M50 60 q8 -7 17 -1" fill="none" stroke="#3a2410" stroke-width="3" stroke-linecap="round"/>
+            <path d="M73 59 q9 -6 17 1" fill="none" stroke="#3a2410" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="56" cy="64" r="4.5" fill="#3a6acc"/>
+            <circle cx="84" cy="64" r="4.5" fill="#3a6acc"/>
+            <circle cx="57.5" cy="62.5" r="1.5" fill="#fff"/>
+            <circle cx="85.5" cy="62.5" r="1.5" fill="#fff"/>
+            <!-- 口（やる気） -->
+            <path d="M62 76 q8 6 16 0" fill="none" stroke="#a85a10" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <h1 id="ovTitle">竜の紋章テトリス</h1>
+        <p id="ovText">ボタンか Enter で<br>大冒険のはじまりだ！</p>
+        <button id="startBtn">ぼうけんに出る</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="box"><h2>けいけんち</h2><div class="value" id="score">0</div></div>
+      <div class="box"><h2>たおした数</h2><div class="value" id="lines">0</div></div>
+      <div class="box"><h2>レベル</h2><div class="value" id="level">1</div></div>
+      <div class="box"><h2>つぎ</h2><canvas class="mini" id="next" width="120" height="120"></canvas></div>
+      <div class="box"><h2>ホールド</h2><canvas class="mini" id="hold" width="120" height="120"></canvas></div>
+      <div class="box controls">
+        <h2>そうさ</h2>
+        <div><b>← →</b> いどう</div>
+        <div><b>↑ / X</b> 右まわし</div>
+        <div><b>Z</b> 左まわし</div>
+        <div><b>↓</b> ゆっくり落とす</div>
+        <div><b>スペース</b> いっきに落とす</div>
+        <div><b>C</b> ホールド</div>
+        <div><b>P</b> やすむ</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // 火の粉を生成
+  const emberRoot = document.body;
+  for (let i = 0; i < 26; i++) {
+    const e = document.createElement('div');
+    e.className = 'ember';
+    e.style.left = Math.random() * 100 + 'vw';
+    const dur = 6 + Math.random() * 8;
+    e.style.animationDuration = dur + 's';
+    e.style.animationDelay = -Math.random() * dur + 's';
+    const sz = 2 + Math.random() * 4;
+    e.style.width = e.style.height = sz + 'px';
+    emberRoot.appendChild(e);
+  }
+
+  // 画像(dragon.png / hero.png)が読み込めたら、しょぼいSVGを隠す
+  function swapToArt(imgId, svgId) {
+    const img = document.getElementById(imgId);
+    if (!img) return;
+    const reveal = () => { const s = document.getElementById(svgId); if (s) s.classList.add('hide-fallback'); };
+    if (img.complete && img.naturalWidth > 0) reveal();
+    else img.addEventListener('load', reveal);
+  }
+  swapToArt('dragonArt', 'dragon');
+  swapToArt('heroArt', 'hero');
+
+  const COLS = 10, ROWS = 20, CELL = 30;
+  const board = document.getElementById('board');
+  const ctx = board.getContext('2d');
+  const confetti = document.getElementById('confetti');
+  const cctx = confetti.getContext('2d');
+  const nextCanvas = document.getElementById('next');
+  const nctx = nextCanvas.getContext('2d');
+  const holdCanvas = document.getElementById('hold');
+  const hctx = holdCanvas.getContext('2d');
+
+  const scoreEl = document.getElementById('score');
+  const linesEl = document.getElementById('lines');
+  const levelEl = document.getElementById('level');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovText = document.getElementById('ovText');
+  const startBtn = document.getElementById('startBtn');
+  const speech = document.getElementById('speech');
+  const speechText = document.getElementById('speechText');
+  const speaker = document.getElementById('speaker');
+  const buddyWrap = document.getElementById('buddyWrap');
+
+  const SHAPES = {
+    I: { color: '#3ad1e0', cells: [[1,0],[1,1],[1,2],[1,3]] },
+    J: { color: '#4a7cff', cells: [[0,0],[1,0],[1,1],[1,2]] },
+    L: { color: '#ff9f43', cells: [[0,2],[1,0],[1,1],[1,2]] },
+    O: { color: '#ffd23f', cells: [[0,1],[0,2],[1,1],[1,2]] },
+    S: { color: '#5ddb6b', cells: [[0,1],[0,2],[1,0],[1,1]] },
+    T: { color: '#c46bdb', cells: [[0,1],[1,0],[1,1],[1,2]] },
+    Z: { color: '#ff5e7e', cells: [[0,0],[0,1],[1,1],[1,2]] },
+  };
+  const TYPES = Object.keys(SHAPES);
+
+  let grid, current, nextPiece, holdPiece, canHold;
+  let score, lines, level, dropCounter, dropInterval, lastTime;
+  let running = false, paused = false, gameOver = false, rafId = null;
+  let bag = [];
+  let flash = null, sparkles = [], confettiPieces = [], shake = 0;
+
+  function newGrid() { return Array.from({ length: ROWS }, () => Array(COLS).fill(null)); }
+
+  function nextType() {
+    if (bag.length === 0) {
+      bag = [...TYPES];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+    }
+    return bag.pop();
+  }
+
+  function makePiece(type) {
+    return { type, color: SHAPES[type].color,
+      cells: SHAPES[type].cells.map(c => [...c]), x: 3, y: type === 'I' ? -1 : 0 };
+  }
+
+  function rotate(cells, dir) {
+    return cells.map(([r, c]) => dir > 0 ? [c, 3 - r] : [3 - c, r]);
+  }
+
+  function collides(piece, cells = piece.cells, x = piece.x, y = piece.y) {
+    for (const [r, c] of cells) {
+      const gx = x + c, gy = y + r;
+      if (gx < 0 || gx >= COLS || gy >= ROWS) return true;
+      if (gy >= 0 && grid[gy][gx]) return true;
+    }
+    return false;
+  }
+
+  function tryRotate(dir) {
+    const rotated = rotate(current.cells, dir);
+    for (const dx of [0, -1, 1, -2, 2]) {
+      if (!collides(current, rotated, current.x + dx, current.y)) {
+        current.cells = rotated; current.x += dx; return;
+      }
+    }
+  }
+
+  function move(dx) {
+    if (!collides(current, current.cells, current.x + dx, current.y)) current.x += dx;
+  }
+
+  function softDrop() {
+    if (!collides(current, current.cells, current.x, current.y + 1)) {
+      current.y++; score += 1; updateUI();
+    } else lockPiece();
+    dropCounter = 0;
+  }
+
+  function hardDrop() {
+    let dist = 0;
+    while (!collides(current, current.cells, current.x, current.y + 1)) { current.y++; dist++; }
+    score += dist * 2;
+    lockPiece();
+  }
+
+  function lockPiece() {
+    for (const [r, c] of current.cells) {
+      const gy = current.y + r, gx = current.x + c;
+      if (gy < 0) { endGame(); return; }
+      grid[gy][gx] = current.color;
+    }
+    current = null;
+    clearLines();
+  }
+
+  function clearLines() {
+    const full = [];
+    for (let r = ROWS - 1; r >= 0; r--) if (grid[r].every(cell => cell)) full.push(r);
+    if (full.length > 0) {
+      flash = { rows: full, t: 0, dur: 420 };
+      shake = Math.min(full.length * 4, 14);
+      spawnSparkles(full);
+      if (full.length >= 2) cheer(full.length);
+    } else { spawn(); canHold = true; }
+  }
+
+  function finishClear() {
+    const full = flash.rows.slice().sort((a, b) => a - b);
+    for (const r of full) { grid.splice(r, 1); grid.unshift(Array(COLS).fill(null)); }
+    const cleared = full.length;
+    const points = [0, 100, 300, 500, 800];
+    score += points[cleared] * level;
+    lines += cleared;
+    level = Math.floor(lines / 10) + 1;
+    dropInterval = Math.max(80, 1000 - (level - 1) * 90);
+    updateUI();
+    flash = null; spawn(); canHold = true;
+  }
+
+  function spawn() {
+    current = nextPiece;
+    nextPiece = makePiece(nextType());
+    drawNext();
+    if (collides(current)) endGame();
+  }
+
+  function hold() {
+    if (!canHold || !current) return;
+    if (holdPiece) {
+      const tmp = holdPiece;
+      holdPiece = makePiece(current.type);
+      current = makePiece(tmp.type);
+    } else {
+      holdPiece = makePiece(current.type);
+      current = nextPiece;
+      nextPiece = makePiece(nextType());
+      drawNext();
+    }
+    canHold = false; drawHold();
+    if (collides(current)) endGame();
+  }
+
+  // ===== 応援＆エフェクト（ダイの大冒険ふう） =====
+  const CHEERS = {
+    2: [['勇者','よし！ いいぞ！'], ['相棒','ナイスだ！'], ['勇者','まだまだいける！']],
+    3: [['勇者','すごいぞ！'], ['相棒','やるじゃないか！'], ['勇者','その調子だ！']],
+    4: [['勇者','竜の紋章が光る…！'], ['相棒','でんせつのわざだ！'], ['勇者','テトリス！ かんぺき！']],
+  };
+  let speechTimer = null;
+  function cheer(n) {
+    const list = CHEERS[Math.min(n, 4)] || CHEERS[2];
+    const [who, text] = list[Math.floor(Math.random() * list.length)];
+    speaker.textContent = who;
+    speechText.textContent = text;
+    speech.classList.add('show');
+    buddyWrap.classList.add('bounce');
+    spawnConfetti(n >= 4 ? 130 : 60);
+    clearTimeout(speechTimer);
+    speechTimer = setTimeout(() => {
+      speech.classList.remove('show');
+      buddyWrap.classList.remove('bounce');
+    }, 1700);
+  }
+
+  function spawnSparkles(rows) {
+    for (const r of rows) {
+      for (let i = 0; i < 16; i++) {
+        sparkles.push({
+          x: Math.random() * board.width,
+          y: r * CELL + CELL / 2 + (Math.random() - 0.5) * CELL,
+          vx: (Math.random() - 0.5) * 3.5, vy: (Math.random() - 0.5) * 3.5 - 1.2,
+          life: 1, size: 2 + Math.random() * 3,
+          hue: 30 + Math.random() * 30, // 炎の色みのキラキラ
+        });
+      }
+    }
+  }
+
+  function spawnConfetti(count) {
+    const colors = ['#ffd24a','#ff7a18','#ffe27a','#caa24a','#ff5252','#8fd0ff','#caa2ff'];
+    for (let i = 0; i < count; i++) {
+      confettiPieces.push({
+        x: Math.random() * confetti.width, y: -10 - Math.random() * 100,
+        vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3,
+        size: 5 + Math.random() * 6, color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+      });
+    }
+  }
+
+  // ===== 描画 =====
+  function drawCell(c, x, y, color, size = CELL) {
+    c.fillStyle = color;
+    roundRect(c, x*size+1, y*size+1, size-2, size-2, size*0.2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.32)';
+    roundRect(c, x*size+3, y*size+3, size-6, size*0.28, size*0.14); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1;
+    roundRect(c, x*size+1, y*size+1, size-2, size-2, size*0.2); c.stroke();
+  }
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x+r,y);
+    c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+    c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+  }
+
+  function drawBoard() {
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+    ctx.clearRect(-20, -20, board.width+40, board.height+40);
+
+    for (let r = 0; r < ROWS; r++)
+      for (let cc = 0; cc < COLS; cc++)
+        if (grid[r][cc]) drawCell(ctx, cc, r, grid[r][cc]);
+
+    if (flash) {
+      const p = flash.t / flash.dur;
+      const alpha = Math.abs(Math.sin(p * Math.PI * 4)) * (1 - p);
+      for (const r of flash.rows) {
+        const g = ctx.createLinearGradient(0, r*CELL, board.width, r*CELL);
+        g.addColorStop(0, `rgba(255,200,80,${0.9*alpha})`);
+        g.addColorStop(0.5, `rgba(255,255,255,${0.95*alpha+0.2})`);
+        g.addColorStop(1, `rgba(255,140,40,${0.9*alpha})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, r*CELL, board.width, CELL);
+      }
+    }
+
+    if (current) {
+      let ghostY = current.y;
+      while (!collides(current, current.cells, current.x, ghostY + 1)) ghostY++;
+      for (const [r, c] of current.cells) {
+        const gy = ghostY + r;
+        if (gy >= 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          roundRect(ctx, (current.x+c)*CELL+1, gy*CELL+1, CELL-2, CELL-2, CELL*0.2); ctx.fill();
+        }
+      }
+      for (const [r, c] of current.cells) {
+        const gy = current.y + r;
+        if (gy >= 0) drawCell(ctx, current.x + c, gy, current.color);
+      }
+    }
+
+    for (const s of sparkles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.fillStyle = `hsl(${s.hue}, 100%, 65%)`;
+      ctx.shadowColor = `hsl(${s.hue}, 100%, 60%)`; ctx.shadowBlur = 8;
+      drawStar(ctx, s.x, s.y, s.size*2, s.size);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawStar(c, cx, cy, outer, inner) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outer : inner;
+      const a = Math.PI/5*i - Math.PI/2;
+      const x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r;
+      i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+    }
+    c.closePath(); c.fill();
+  }
+
+  function drawConfetti() {
+    cctx.clearRect(0, 0, confetti.width, confetti.height);
+    for (const p of confettiPieces) {
+      cctx.save(); cctx.translate(p.x, p.y); cctx.rotate(p.rot);
+      cctx.fillStyle = p.color; cctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+      cctx.restore();
+    }
+  }
+
+  function drawPreview(c, canvas, piece) {
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    if (!piece) return;
+    const size = 24;
+    const rs = piece.cells.map(p=>p[0]), cs = piece.cells.map(p=>p[1]);
+    const minR=Math.min(...rs),maxR=Math.max(...rs),minC=Math.min(...cs),maxC=Math.max(...cs);
+    const w=(maxC-minC+1)*size, h=(maxR-minR+1)*size;
+    const offX=(canvas.width-w)/2, offY=(canvas.height-h)/2;
+    for (const [r, cc] of piece.cells) {
+      c.save(); c.translate(offX - minC*size, offY - minR*size);
+      drawCell(c, cc, r, piece.color, size); c.restore();
+    }
+  }
+  function drawNext() { drawPreview(nctx, nextCanvas, nextPiece); }
+  function drawHold() { drawPreview(hctx, holdCanvas, holdPiece); }
+
+  function updateUI() {
+    scoreEl.textContent = score; linesEl.textContent = lines; levelEl.textContent = level;
+  }
+
+  function updateEffects(delta) {
+    if (shake > 0) shake = Math.max(0, shake - delta * 0.04);
+    for (const s of sparkles) { s.x += s.vx; s.y += s.vy; s.vy += 0.08; s.life -= delta/700; }
+    sparkles = sparkles.filter(s => s.life > 0);
+    if (confettiPieces.length) {
+      for (const p of confettiPieces) { p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.vx+=Math.sin(p.y*0.05)*0.05; }
+      confettiPieces = confettiPieces.filter(p => p.y < confetti.height + 20);
+      drawConfetti();
+    } else cctx.clearRect(0, 0, confetti.width, confetti.height);
+  }
+
+  function loop(time = 0) {
+    if (!running || paused) return;
+    const delta = time - lastTime; lastTime = time;
+    if (flash) {
+      flash.t += delta;
+      if (flash.t >= flash.dur) finishClear();
+    } else if (current) {
+      dropCounter += delta;
+      if (dropCounter > dropInterval) {
+        if (!collides(current, current.cells, current.x, current.y + 1)) current.y++;
+        else lockPiece();
+        dropCounter = 0;
+      }
+    }
+    updateEffects(delta);
+    drawBoard();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startGame() {
+    grid = newGrid(); bag = [];
+    score = 0; lines = 0; level = 1;
+    dropInterval = 1000; dropCounter = 0; lastTime = performance.now();
+    holdPiece = null; canHold = true;
+    flash = null; sparkles = []; confettiPieces = []; shake = 0;
+    cctx.clearRect(0, 0, confetti.width, confetti.height);
+    nextPiece = makePiece(nextType());
+    spawn(); drawHold(); updateUI();
+    running = true; paused = false; gameOver = false;
+    overlay.classList.add('hidden');
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function endGame() {
+    running = false; gameOver = true;
+    cancelAnimationFrame(rafId);
+    ovTitle.textContent = 'ぼうけん おわり';
+    ovText.innerHTML = `けいけんち：<b>${score}</b><br>また 大冒険に でかけよう！`;
+    startBtn.textContent = 'もういちど';
+    overlay.classList.remove('hidden');
+    drawBoard();
+  }
+
+  function togglePause() {
+    if (!running || gameOver) return;
+    paused = !paused;
+    if (paused) {
+      cancelAnimationFrame(rafId);
+      ovTitle.textContent = 'やすみちゅう';
+      ovText.textContent = 'P キーで さいかい';
+      startBtn.textContent = 'つづける';
+      overlay.classList.remove('hidden');
+    } else {
+      overlay.classList.add('hidden');
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !running) { startGame(); return; }
+    if (e.key === 'p' || e.key === 'P') { togglePause(); return; }
+    if (!running || paused || !current) return;
+    switch (e.key) {
+      case 'ArrowLeft': move(-1); break;
+      case 'ArrowRight': move(1); break;
+      case 'ArrowDown': softDrop(); break;
+      case 'ArrowUp': case 'x': case 'X': tryRotate(1); break;
+      case 'z': case 'Z': tryRotate(-1); break;
+      case ' ': e.preventDefault(); hardDrop(); break;
+      case 'c': case 'C': hold(); break;
+      default: return;
+    }
+    if (['ArrowLeft','ArrowRight','ArrowUp',' ','ArrowDown'].includes(e.key)) e.preventDefault();
+    drawBoard();
+  });
+
+  startBtn.addEventListener('click', () => { if (paused) togglePause(); else startGame(); });
+
+  drawBoard();
+})();
+</script>
+</body>
+</html>
