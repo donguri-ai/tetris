@@ -16,7 +16,13 @@
     font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", "Segoe UI", sans-serif;
     min-height: 100vh;
     display: flex; align-items: center; justify-content: center;
-    padding: 16px; overflow: hidden;
+    padding: 8px; overflow: auto;
+  }
+  /* 画面サイズに合わせて全体を縮小／拡大するための入れ物 */
+  #fitWrap { position: relative; z-index: 1; }
+  #stage {
+    transform-origin: top left;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
   }
   /* 遠景の山影 */
   .mountains {
@@ -44,10 +50,10 @@
     100% { transform: translateY(-105vh) translateX(40px); opacity: 0; }
   }
 
-  .game { position: relative; z-index: 1; display: flex; gap: 18px; align-items: flex-start; }
+  .game { position: relative; z-index: 1; display: flex; gap: 16px; align-items: flex-start; }
 
   .title-bar {
-    position: absolute; top: -62px; left: -150px; right: 0; text-align: center;
+    text-align: center;
     font-weight: 900; font-size: 30px; letter-spacing: 2px;
     background: linear-gradient(180deg, #fff4c0 0%, #ffd24a 40%, #c9821a 75%, #8a4e10 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -96,7 +102,7 @@
 
   /* 仲間キャラ */
   .buddies {
-    position: absolute; left: -156px; bottom: 0; width: 150px;
+    align-self: flex-end; width: 150px;
     display: flex; flex-direction: column; align-items: center; z-index: 2;
   }
   .buddy-svg { width: 140px; height: auto; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.6)); }
@@ -158,13 +164,11 @@
 <body>
   <div class="mountains"></div>
 
-  <div class="game">
+  <div id="fitWrap">
+  <div id="stage">
     <div class="title-bar">竜の紋章テトリス<span class="sub">― 大 冒 険 ―</span></div>
 
-    <div class="board-wrap">
-      <canvas id="board" width="300" height="600"></canvas>
-      <canvas id="confetti" width="300" height="600"></canvas>
-
+    <div class="game">
       <div class="buddies">
         <div class="speech" id="speech"><span class="who" id="speaker">勇者</span><span id="speechText">いくぞ！</span></div>
         <div id="buddyWrap">
@@ -237,6 +241,10 @@
         </div>
       </div>
 
+      <div class="board-wrap">
+      <canvas id="board" width="300" height="600"></canvas>
+      <canvas id="confetti" width="300" height="600"></canvas>
+
       <div class="overlay" id="overlay">
         <h1 id="ovTitle">竜の紋章テトリス</h1>
         <p id="ovText">ボタンか Enter で<br>大冒険のはじまりだ！</p>
@@ -262,6 +270,8 @@
       </div>
     </div>
   </div>
+  </div>
+  </div>
 
 <script>
 (() => {
@@ -279,11 +289,31 @@
     emberRoot.appendChild(e);
   }
 
+  // 画面サイズに合わせて全体を拡大／縮小（はみ出さないようにフィット）
+  const fitWrap = document.getElementById('fitWrap');
+  const stage = document.getElementById('stage');
+  function fitStage() {
+    stage.style.transform = 'none';
+    const w = stage.offsetWidth, h = stage.offsetHeight;
+    const margin = 16;
+    let scale = Math.min(
+      (window.innerWidth - margin) / w,
+      (window.innerHeight - margin) / h
+    );
+    scale = Math.min(scale, 1.4); // 大画面で大きくなりすぎない上限
+    stage.style.transform = 'scale(' + scale + ')';
+    fitWrap.style.width = (w * scale) + 'px';
+    fitWrap.style.height = (h * scale) + 'px';
+  }
+  window.addEventListener('resize', fitStage);
+  window.addEventListener('load', fitStage);
+  fitStage();
+
   // 画像(dragon.png / hero.png)が読み込めたら、しょぼいSVGを隠す
   function swapToArt(imgId, svgId) {
     const img = document.getElementById(imgId);
     if (!img) return;
-    const reveal = () => { const s = document.getElementById(svgId); if (s) s.classList.add('hide-fallback'); };
+    const reveal = () => { const s = document.getElementById(svgId); if (s) s.classList.add('hide-fallback'); fitStage(); };
     if (img.complete && img.naturalWidth > 0) reveal();
     else img.addEventListener('load', reveal);
   }
